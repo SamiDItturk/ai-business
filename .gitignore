@@ -1,0 +1,4 @@
+node_modules/
+# Local n8n instance data (database, saved credentials, cache)
+n8n-data/
+.env

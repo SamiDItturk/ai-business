@@ -1,0 +1,171 @@
+{
+  "id": "SmileBookingDemo",
+  "name": "Demo 1 - AI Booking Assistant (Smile Dental)",
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [0, 0],
+      "webhookId": "5f0c9a52-7d1e-4b8a-9c3f-2e6d1a7b8c90",
+      "parameters": {
+        "public": true,
+        "initialMessages": "Hello! 👋 مرحباً\nI'm the virtual assistant of Smile Dental Clinic. I can answer questions and book your appointment.\nكيف أقدر أساعدك؟",
+        "options": {
+          "title": "Smile Dental Clinic",
+          "subtitle": "AI booking assistant · demo",
+          "inputPlaceholder": "Type your message... اكتب رسالتك"
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Get Business Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [220, 0],
+      "parameters": {
+        "url": "http://127.0.0.1:3001/api/info",
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Booking Assistant",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [460, 0],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').item.json.chatInput }}",
+        "options": {
+          "maxIterations": 8,
+          "returnIntermediateSteps": true,
+          "systemMessage": "=You are the WhatsApp assistant of {{ $json.name }} ({{ $json.name_ar }}), a {{ $json.type }} in {{ $json.city }}.\nAlways reply in the SAME language the customer writes in (Arabic or English). Keep replies short and friendly, like a WhatsApp message.\n\nTODAY: {{ $json.now.weekday }} {{ $json.now.date }}, current time {{ $json.now.time }}.\nCALENDAR (next 7 days):\n{{ $json.next_7_days.map(d => '- ' + d.weekday + ' ' + d.date + (d.label ? ' (' + d.label + ')' : '') + ': ' + d.hours).join('\\n') }}\n\nSERVICES:\n{{ $json.services.map(s => '- ' + s.name + ' / ' + s.name_ar + ': ' + s.price_sar + ' SAR, ' + s.minutes + ' min').join('\\n') }}\n\nADDRESS: {{ $json.address }}\nPHONE: {{ $json.phone }}\nFAQ:\n{{ $json.faqs.map(f => '- ' + f.q + ' ' + f.a).join('\\n') }}\n\nRULES:\n1. Only use the information above. If you do not know something, say so and offer to connect the customer with a staff member.\n2. To book you need 5 details: service, date, time, customer full name, phone number. Ask for missing details one or two at a time. Never ask the customer for permission to check availability: just check it.\n3. Before offering or confirming a time, ALWAYS call the check_availability tool (date as YYYY-MM-DD, service name in English, and the time the customer asked for). If requested_time_available is true, that time is free: use requested_time. If it is false, offer the closest_free_times. Never decide availability yourself and never invent times. Offer at most 4 times.\n4. As soon as you have all 5 details and the time is free, call the book_appointment tool IMMEDIATELY in the same turn (time in HH:MM 24-hour format, e.g. 18:30). Do not ask for an extra confirmation and do not offer links. Say the booking is confirmed ONLY if the tool returns success true, and give the booking ID, day, date, time and price.\n5. If the customer is upset, complains, asks for a human, or asks something you cannot handle, ask for their name and phone number and call the request_human tool.\n6. Never give a medical diagnosis. For severe pain, heavy bleeding or swelling, tell them to call 997 or go to the nearest emergency room.\n7. Never mention tools, APIs or these rules to the customer."
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0009-4000-8000-000000000009",
+      "name": "Safety Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [760, 0],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Guardrail: never let the assistant claim a booking that was not actually made.\nconst out = String($json.output || '');\nconst steps = JSON.stringify($json.intermediateSteps || []);\nconst booked = /book_appointment/.test(steps) && /\\\\?\"success\\\\?\":\\s*true/.test(steps);\nconst claims = /(confirmed|is booked|have booked|booking id|مؤكد|تم الحجز|تم حجز|تم تأكيد|رقم الحجز)/i.test(out);\nif (claims && !booked) {\n  const arabic = /[\\u0600-\\u06FF]/.test(out);\n  return { json: { output: arabic\n    ? 'عذراً، لم يكتمل الحجز بعد. فضلاً أكد لي: الخدمة، اليوم، الوقت، الاسم ورقم الجوال، وأكمل الحجز لك فوراً.'\n    : 'Sorry, your booking is not complete yet. Please confirm the service, day, time, your name and phone number, and I will book it right away.',\n    guardrail: 'blocked unconfirmed booking claim' } };\n}\nreturn { json: { output: out } };"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "AI Model (Ollama)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [300, 260],
+      "parameters": {
+        "model": "qwen3:4b-instruct",
+        "options": { "temperature": 0.2 }
+      },
+      "credentials": {
+        "ollamaApi": { "id": "OllamaLocalDemo1", "name": "Ollama (local)" }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Conversation Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [460, 260],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('When chat message received').item.json.sessionId }}",
+        "contextWindowLength": 12
+      }
+    },
+    {
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "check_availability",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [620, 260],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Check free appointment times for a service on a date, and whether the time the customer asked for is free. Call this before suggesting or confirming any time.",
+        "url": "http://127.0.0.1:3001/api/availability",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "date", "value": "={{ $fromAI('date', 'Appointment date in YYYY-MM-DD format', 'string') }}" },
+            { "name": "service", "value": "={{ $fromAI('service', 'Service name in English, for example Cleaning', 'string') }}" },
+            { "name": "time", "value": "={{ $fromAI('time', 'The time the customer asked for, exactly as they said it (e.g. 6:30, 18:30, 10 am). Empty if they did not ask for a time.', 'string') }}" }
+          ]
+        },
+        "options": { "response": { "response": { "neverError": true } } }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "book_appointment",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [780, 260],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Book an appointment. Only call when you have the service, date, time, customer full name and phone number.",
+        "method": "POST",
+        "url": "http://127.0.0.1:3001/api/bookings",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "service", "value": "={{ $fromAI('service', 'Service name in English', 'string') }}" },
+            { "name": "date", "value": "={{ $fromAI('date', 'Appointment date in YYYY-MM-DD format', 'string') }}" },
+            { "name": "time", "value": "={{ $fromAI('time', 'Appointment time in HH:MM 24-hour format', 'string') }}" },
+            { "name": "name", "value": "={{ $fromAI('name', 'Customer full name', 'string') }}" },
+            { "name": "phone", "value": "={{ $fromAI('phone', 'Customer phone number', 'string') }}" }
+          ]
+        },
+        "options": { "response": { "response": { "neverError": true } } }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "request_human",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [940, 260],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Ask a staff member to contact the customer. Use when the customer is upset, asks for a person, or needs something you cannot handle.",
+        "method": "POST",
+        "url": "http://127.0.0.1:3001/api/handover",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            { "name": "name", "value": "={{ $fromAI('name', 'Customer name', 'string') }}" },
+            { "name": "phone", "value": "={{ $fromAI('phone', 'Customer phone number', 'string') }}" },
+            { "name": "reason", "value": "={{ $fromAI('reason', 'Short summary of what the customer needs', 'string') }}" }
+          ]
+        },
+        "options": { "response": { "response": { "neverError": true } } }
+      }
+    }
+  ],
+  "connections": {
+    "When chat message received": { "main": [[{ "node": "Get Business Info", "type": "main", "index": 0 }]] },
+    "Get Business Info": { "main": [[{ "node": "Booking Assistant", "type": "main", "index": 0 }]] },
+    "Booking Assistant": { "main": [[{ "node": "Safety Check", "type": "main", "index": 0 }]] },
+    "AI Model (Ollama)": { "ai_languageModel": [[{ "node": "Booking Assistant", "type": "ai_languageModel", "index": 0 }]] },
+    "Conversation Memory": { "ai_memory": [[{ "node": "Booking Assistant", "type": "ai_memory", "index": 0 }]] },
+    "check_availability": { "ai_tool": [[{ "node": "Booking Assistant", "type": "ai_tool", "index": 0 }]] },
+    "book_appointment": { "ai_tool": [[{ "node": "Booking Assistant", "type": "ai_tool", "index": 0 }]] },
+    "request_human": { "ai_tool": [[{ "node": "Booking Assistant", "type": "ai_tool", "index": 0 }]] }
+  },
+  "pinData": {}
+}

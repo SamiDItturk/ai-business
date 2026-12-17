@@ -1,0 +1,32 @@
+{
+  "name": "Smile Dental Clinic",
+  "name_ar": "عيادة سمايل لطب الأسنان",
+  "type": "dental clinic",
+  "city": "Riyadh",
+  "address": "King Fahd Road, Al Olaya, Riyadh",
+  "phone": "+966 11 000 0000",
+  "timezone_offset_hours": 3,
+  "working_hours": {
+    "Saturday": ["16:00", "22:00"],
+    "Sunday": ["09:00", "22:00"],
+    "Monday": ["09:00", "22:00"],
+    "Tuesday": ["09:00", "22:00"],
+    "Wednesday": ["09:00", "22:00"],
+    "Thursday": ["09:00", "22:00"],
+    "Friday": null
+  },
+  "slot_minutes": 30,
+  "services": [
+    { "name": "Consultation", "name_ar": "استشارة", "price_sar": 100, "minutes": 30 },
+    { "name": "Cleaning", "name_ar": "تنظيف الأسنان", "price_sar": 250, "minutes": 30 },
+    { "name": "Teeth Whitening", "name_ar": "تبييض الأسنان", "price_sar": 900, "minutes": 60 },
+    { "name": "Filling", "name_ar": "حشوة", "price_sar": 350, "minutes": 30 },
+    { "name": "Braces Consultation", "name_ar": "استشارة تقويم", "price_sar": 150, "minutes": 30 }
+  ],
+  "faqs": [
+    { "q": "Do you accept insurance?", "a": "Please bring your insurance card to reception and the team will check your coverage." },
+    { "q": "Is there parking?", "a": "Yes, free parking is available in front of the clinic." },
+    { "q": "Do you treat children?", "a": "Yes, we treat children aged 4 and above." },
+    { "q": "How do I cancel?", "a": "Message us here at least 3 hours before your appointment and we will cancel or move it." }
+  ]
+}
